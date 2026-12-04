@@ -77,11 +77,14 @@ function Shell({ children }: { children: ReactNode }) {
     return <div className="w-full max-w-3xl mx-auto">{children}</div>;
 }
 
-// Login y registro: columna angosta centrada con borde y sombra en pantallas anchas
+// Login y registro: en pantallas anchas se muestra como una tarjeta centrada
+// (sin parecer una pantalla de teléfono); en móvil ocupa toda la pantalla.
 function AuthShell({ children }: { children: ReactNode }) {
     return (
-        <div className="w-full max-w-md mx-auto md:shadow-2xl md:border-x md:border-border-light dark:md:border-border-dark">
-            {children}
+        <div className="w-full min-h-screen md:flex md:items-center md:justify-center md:p-8">
+            <div className="w-full md:max-w-md md:[&>div]:min-h-0 md:[&>div]:rounded-3xl md:[&>div]:overflow-hidden md:[&>div]:shadow-xl md:[&>div]:border md:[&>div]:border-border-light md:[&>div]:bg-surface-light dark:md:[&>div]:border-border-dark dark:md:[&>div]:bg-surface-dark">
+                {children}
+            </div>
         </div>
     );
 }
