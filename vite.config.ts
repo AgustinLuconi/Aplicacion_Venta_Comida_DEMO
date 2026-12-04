@@ -36,6 +36,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // El service worker nuevo toma el control en cuanto se instala, para que
+      // un despliegue se vea sin quedar atrapado en la versión cacheada.
+      workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
         name: 'MyBurgers POS (Demo)',
@@ -44,7 +47,7 @@ export default defineConfig({
         theme_color: '#ee6c2b',
         background_color: '#221610',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
