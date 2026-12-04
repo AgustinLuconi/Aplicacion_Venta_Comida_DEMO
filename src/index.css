@@ -143,6 +143,10 @@ html.dark body { background-color: var(--color-background-dark); color: var(--co
     margin-left: auto;
     margin-right: auto;
   }
+  /* La navegación inferior sí ocupa todo el ancho (en pantallas medianas) */
+  nav.fixed.bottom-0.left-0.right-0 {
+    max-width: none;
+  }
   /* Avisos (toasts) superiores */
   .fixed.top-4.left-4.right-4,
   .fixed.top-20.left-4.right-4 {

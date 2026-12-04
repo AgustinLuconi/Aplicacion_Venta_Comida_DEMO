@@ -23,6 +23,7 @@ que se guardan en memoria (al recargar vuelven al estado inicial).
 | Android / iOS (Capacitor), actualizador de APK | Incluidos | No incluidos (la demo es solo web) |
 | Router | `BrowserRouter` | `HashRouter`, para funcionar en hosting estático sin reglas de reescritura |
 | Diseño responsive | Pensada para móvil | Adaptada a tablet y escritorio: barra lateral desde 1024 px, contenido centrado, listas en grilla y paneles acotados (ver `Layout.tsx`, `index.css`) |
+| Selector de vista (solo demo) | No existe | Botón siempre visible arriba para alternar computadora / tablet / móvil. La app corre dentro de un `iframe` redimensionado (`src/demo/DemoFrame.tsx`, `src/main.tsx`); con `?embed=1` se abre sin el marco |
 
 El reemplazo del backend está en un solo punto: `vite.config.ts` redirige `firebase/firestore`, `firebase/auth` y
 `firebase/storage` a los módulos de `src/demo/`, que implementan solo la parte de la API que usa la app
