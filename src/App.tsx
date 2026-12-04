@@ -77,6 +77,15 @@ function Shell({ children }: { children: ReactNode }) {
     return <div className="w-full max-w-3xl mx-auto">{children}</div>;
 }
 
+// Login y registro: columna angosta centrada con borde y sombra en pantallas anchas
+function AuthShell({ children }: { children: ReactNode }) {
+    return (
+        <div className="w-full max-w-md mx-auto md:shadow-2xl md:border-x md:border-border-light dark:md:border-border-dark">
+            {children}
+        </div>
+    );
+}
+
 function ProtectedRoute({ isAuthenticated, children }: { isAuthenticated: boolean; children: ReactNode }) {
     if (!isAuthenticated) return <Navigate to="/login" replace />;
     return <>{children}</>;
@@ -129,11 +138,11 @@ function App() {
                         {/* Public */}
                         <Route
                             path="/login"
-                            element={isAuthenticated ? <Navigate to="/" replace /> : <Login />}
+                            element={isAuthenticated ? <Navigate to="/" replace /> : <AuthShell><Login /></AuthShell>}
                         />
                         <Route
                             path="/register"
-                            element={isAuthenticated ? <Navigate to="/" replace /> : <Register />}
+                            element={isAuthenticated ? <Navigate to="/" replace /> : <AuthShell><Register /></AuthShell>}
                         />
 
                         {/* Protected — standalone pages (no bottom nav) */}
