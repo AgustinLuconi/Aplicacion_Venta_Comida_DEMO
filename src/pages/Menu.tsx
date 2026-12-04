@@ -283,7 +283,7 @@ export default function Menu() {
             )}
 
             {/* Header */}
-            <header className="sticky top-0 z-20 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-sm transition-colors duration-300 pt-safe">
+            <header className={`sticky top-0 ${showSortPanel ? 'z-50' : 'z-20'} bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-sm transition-colors duration-300 pt-safe`}>
                 <div className="px-4 py-2 flex items-center justify-between min-h-[56px]">
                     {!isSearching ? (
                         <>
