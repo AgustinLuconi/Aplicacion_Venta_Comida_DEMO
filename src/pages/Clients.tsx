@@ -151,7 +151,7 @@ export default function Clients() {
                         <button onClick={() => navigate('/create-entry')} className="text-primary font-semibold text-sm">{t('clients.createClient')}</button>
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 md:items-start">
                         {filteredClients.map(client => (
                             <div
                                 key={client.id}

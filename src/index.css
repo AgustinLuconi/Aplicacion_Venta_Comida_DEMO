@@ -128,3 +128,31 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 }
+
+
+/* ───────── Responsive (demo) ─────────
+   La app se diseñó para móvil. En pantallas anchas se centra el contenido,
+   los paneles inferiores pasan a ser diálogos acotados y el fondo se mantiene
+   uniforme a los costados. */
+html.dark body { background-color: var(--color-background-dark); color: var(--color-text-main-dark); }
+
+@media (min-width: 768px) {
+  /* Paneles/hojas inferiores y barras de acción: ancho acotado y centrado */
+  .fixed.bottom-0.left-0.right-0 {
+    max-width: 32rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* Avisos (toasts) superiores */
+  .fixed.top-4.left-4.right-4,
+  .fixed.top-20.left-4.right-4 {
+    max-width: 28rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Botones flotantes: sin barra inferior ya no hace falta el hueco */
+  .fixed.bottom-24 { bottom: 2rem; }
+}

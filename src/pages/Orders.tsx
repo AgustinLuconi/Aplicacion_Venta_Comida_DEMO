@@ -275,7 +275,7 @@ export default function Orders() {
                     <h2 className="text-sm font-bold uppercase tracking-wider text-text-sub-light dark:text-text-sub-dark">{label}</h2>
                     <span className="text-xs font-bold bg-border-light dark:bg-border-dark text-text-sub-light dark:text-text-sub-dark px-2 py-0.5 rounded-full">{items.length}</span>
                 </div>
-                <div className="px-4 space-y-3">
+                <div className="px-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                     {items.map(renderOrderCard)}
                 </div>
             </div>
@@ -333,7 +333,7 @@ export default function Orders() {
             {/* New Order Bottom Sheet */}
             {isFormOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end animate-fade-in">
-                    <div className="relative w-full bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl max-h-[92vh] flex flex-col animate-slide-up">
+                    <div className="relative w-full md:max-w-xl md:mx-auto bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl max-h-[92vh] flex flex-col animate-slide-up">
                         {/* Drag handle */}
                         <div className="w-10 h-1 bg-border-light dark:bg-border-dark rounded-full mx-auto mt-3 shrink-0" />
 

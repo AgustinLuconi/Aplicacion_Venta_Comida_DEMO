@@ -72,6 +72,11 @@ function PageLoader() {
     );
 }
 
+// Columna centrada para las páginas sin barra de navegación (formularios, detalle, etc.)
+function Shell({ children }: { children: ReactNode }) {
+    return <div className="w-full max-w-3xl mx-auto">{children}</div>;
+}
+
 function ProtectedRoute({ isAuthenticated, children }: { isAuthenticated: boolean; children: ReactNode }) {
     if (!isAuthenticated) return <Navigate to="/login" replace />;
     return <>{children}</>;
@@ -132,15 +137,15 @@ function App() {
                         />
 
                         {/* Protected — standalone pages (no bottom nav) */}
-                        <Route path="/new-sale" element={<ProtectedRoute isAuthenticated={isAuthenticated}><NewSale /></ProtectedRoute>} />
-                        <Route path="/cost-calculator/:productId?" element={<ProtectedRoute isAuthenticated={isAuthenticated}><CostCalculator /></ProtectedRoute>} />
-                        <Route path="/profile" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Profile /></ProtectedRoute>} />
-                        <Route path="/create-entry" element={<ProtectedRoute isAuthenticated={isAuthenticated}><CreateEntry /></ProtectedRoute>} />
-                        <Route path="/recipe/:recipeId" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RecipeDetail /></ProtectedRoute>} />
-                        <Route path="/clients" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Clients /></ProtectedRoute>} />
-                        <Route path="/recipes" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RecipesList /></ProtectedRoute>} />
-                        <Route path="/production" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Production /></ProtectedRoute>} />
-                        <Route path="/ingredient-report" element={<ProtectedRoute isAuthenticated={isAuthenticated}><IngredientReport /></ProtectedRoute>} />
+                        <Route path="/new-sale" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><NewSale /></Shell></ProtectedRoute>} />
+                        <Route path="/cost-calculator/:productId?" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><CostCalculator /></Shell></ProtectedRoute>} />
+                        <Route path="/profile" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Profile /></Shell></ProtectedRoute>} />
+                        <Route path="/create-entry" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><CreateEntry /></Shell></ProtectedRoute>} />
+                        <Route path="/recipe/:recipeId" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><RecipeDetail /></Shell></ProtectedRoute>} />
+                        <Route path="/clients" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Clients /></Shell></ProtectedRoute>} />
+                        <Route path="/recipes" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><RecipesList /></Shell></ProtectedRoute>} />
+                        <Route path="/production" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Production /></Shell></ProtectedRoute>} />
+                        <Route path="/ingredient-report" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><IngredientReport /></Shell></ProtectedRoute>} />
 
                         {/* Protected — pages WITH bottom navigation */}
                         <Route path="/" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Layout /></ProtectedRoute>}>

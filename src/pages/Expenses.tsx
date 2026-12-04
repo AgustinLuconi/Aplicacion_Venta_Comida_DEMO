@@ -205,7 +205,7 @@ export default function Expenses() {
             </div>
 
             {/* Expense List */}
-            <main className="flex-1 overflow-y-auto pb-32 px-4 space-y-4 pt-2">
+            <main className="flex-1 overflow-y-auto pb-32 px-4 space-y-4 pt-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:items-start md:[&>*:only-child]:col-span-2">
                 {loading ? (
                     <div className="flex justify-center p-10">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />

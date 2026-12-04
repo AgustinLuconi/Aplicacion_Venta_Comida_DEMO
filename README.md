@@ -22,6 +22,7 @@ que se guardan en memoria (al recargar vuelven al estado inicial).
 | Datos | Datos reales del negocio | Datos ficticios (`src/demo/seed.ts`) |
 | Android / iOS (Capacitor), actualizador de APK | Incluidos | No incluidos (la demo es solo web) |
 | Router | `BrowserRouter` | `HashRouter`, para funcionar en hosting estático sin reglas de reescritura |
+| Diseño responsive | Pensada para móvil | Adaptada a tablet y escritorio: barra lateral desde 1024 px, contenido centrado, listas en grilla y paneles acotados (ver `Layout.tsx`, `index.css`) |
 
 El reemplazo del backend está en un solo punto: `vite.config.ts` redirige `firebase/firestore`, `firebase/auth` y
 `firebase/storage` a los módulos de `src/demo/`, que implementan solo la parte de la API que usa la app

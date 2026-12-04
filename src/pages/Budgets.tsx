@@ -209,7 +209,7 @@ export default function Budgets() {
             </header>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto pb-32 px-4 space-y-3">
+            <div className="flex-1 overflow-y-auto pb-32 px-4 space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 md:items-start md:[&>*:only-child]:col-span-2">
                 {loading ? (
                     <div className="flex justify-center pt-20">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -328,7 +328,7 @@ export default function Budgets() {
             {/* New Budget Bottom Sheet */}
             {isFormOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end animate-fade-in">
-                    <div className="relative w-full bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl max-h-[95vh] flex flex-col animate-slide-up">
+                    <div className="relative w-full md:max-w-xl md:mx-auto bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl max-h-[95vh] flex flex-col animate-slide-up">
                         <div className="w-10 h-1 bg-border-light dark:bg-border-dark rounded-full mx-auto mt-3 shrink-0" />
 
                         <div className="flex items-center justify-between px-5 py-3 shrink-0">

@@ -491,7 +491,7 @@ export default function Sales() {
                                 {t('sales.noSales')}
                             </div>
                         ) : (
-                            <div className="flex flex-col gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {filteredSales.slice(0, 50).map((sale) => {
                                     const date = toDate(sale.timestamp);
                                     const timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

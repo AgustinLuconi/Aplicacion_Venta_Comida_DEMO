@@ -304,7 +304,7 @@ export default function Inventory() {
                         <button onClick={openFormNew} className="mt-4 text-primary font-bold text-sm">{t('inv.addNew')}</button>
                     </div>
                 ) : (
-                    <div className="flex flex-col divide-y divide-border-light dark:divide-border-dark">
+                    <div className="flex flex-col divide-y divide-border-light dark:divide-border-dark md:grid md:grid-cols-2 md:divide-y-0 md:[&>*]:border-b md:[&>*]:border-border-light md:dark:[&>*]:border-border-dark">
                         {filteredIngredients.map(item => (
                             <div key={item.id} className="group flex items-center justify-between p-4 hover:bg-primary/5 dark:hover:bg-white/5 transition-colors cursor-pointer relative" onClick={() => setOpenMenuId(openMenuId === item.id ? null : item.id)}>
                                 <div className="flex items-center gap-4 flex-1 min-w-0 pr-8">
@@ -359,7 +359,7 @@ export default function Inventory() {
 
             {/* Slide Over Form Modal */}
             {isFormOpen && (
-                <div className="fixed inset-0 bg-background-light dark:bg-background-dark z-50 flex flex-col animate-fade-in">
+                <div className="fixed inset-0 md:max-w-2xl md:mx-auto md:shadow-2xl bg-background-light dark:bg-background-dark z-50 flex flex-col animate-fade-in">
                     {/* Header */}
                     <header className="flex items-center justify-between p-4 bg-background-light dark:bg-background-dark sticky top-0 z-10 border-b border-border-light dark:border-border-dark">
                         <button

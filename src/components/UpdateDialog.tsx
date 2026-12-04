@@ -40,7 +40,7 @@ export default function UpdateDialog({
             />
 
             {/* Bottom sheet */}
-            <div className="relative w-full bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl animate-slide-up">
+            <div className="relative w-full md:max-w-xl md:mx-auto bg-surface-light dark:bg-surface-dark rounded-t-3xl shadow-2xl animate-slide-up">
                 {/* Drag handle */}
                 <div className="w-10 h-1 bg-border-light dark:bg-border-dark rounded-full mx-auto mt-3" />
 

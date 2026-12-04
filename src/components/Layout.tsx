@@ -1,6 +1,14 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Home, ClipboardList, ShoppingCart, BarChart3, Package } from 'lucide-react';
+import { Home, ClipboardList, ShoppingCart, BarChart3, Package, UtensilsCrossed } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+
+const sidebarLinks = [
+    { to: '/', end: true, icon: Home, label: 'nav.home' },
+    { to: '/orders', end: false, icon: ClipboardList, label: 'nav.orders' },
+    { to: '/sales', end: false, icon: BarChart3, label: 'nav.sales' },
+    { to: '/inventory', end: false, icon: Package, label: 'nav.stock' },
+    { to: '/menu', end: false, icon: UtensilsCrossed, label: 'nav.menu' },
+] as const;
 
 export default function Layout() {
     const navigate = useNavigate();
@@ -13,16 +21,43 @@ export default function Layout() {
                 : 'text-text-sub-light dark:text-text-sub-dark hover:text-primary/70'
         }`;
 
+    const sidebarLinkClass = ({ isActive }: { isActive: boolean }) =>
+        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+            isActive
+                ? 'bg-primary/10 text-primary'
+                : 'text-text-sub-light dark:text-text-sub-dark hover:bg-primary/5'
+        }`;
+
     return (
         <div className="min-h-screen bg-background-light dark:bg-background-dark text-text-main-light dark:text-text-main-dark font-sans flex flex-col">
 
+            {/* Barra lateral: solo en pantallas grandes (lg+) */}
+            <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 p-4 pt-8 bg-surface-light dark:bg-surface-dark border-r border-border-light dark:border-border-dark z-40">
+                <p className="px-3 pb-4 text-lg font-extrabold text-primary">MyBurgers POS</p>
+                {sidebarLinks.map(({ to, end, icon: Icon, label }) => (
+                    <NavLink key={to} to={to} end={end} className={sidebarLinkClass}>
+                        <Icon size={20} />
+                        <span>{t(label)}</span>
+                    </NavLink>
+                ))}
+                <button
+                    onClick={() => navigate('/new-sale')}
+                    className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-bold py-3 shadow-lg shadow-primary/30 hover:brightness-110 active:scale-95 transition"
+                >
+                    <ShoppingCart size={20} />
+                    {t('sale.title')}
+                </button>
+            </aside>
+
             {/* Main Content Area */}
-            <div className="flex-1 flex flex-col w-full">
-                <Outlet />
+            <div className="flex-1 flex flex-col w-full lg:pl-60">
+                <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col">
+                    <Outlet />
+                </div>
             </div>
 
             {/* Floating Bottom Navigation */}
-            <nav className="fixed bottom-0 left-0 right-0 w-full bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xl border-t border-border-light dark:border-border-dark pb-safe pt-2 px-3 sm:px-6 z-40 shadow-lg">
+            <nav className="lg:hidden fixed bottom-0 left-0 right-0 w-full bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xl border-t border-border-light dark:border-border-dark pb-safe pt-2 px-3 sm:px-6 z-40 shadow-lg">
                 <div className="flex justify-between items-center h-16 max-w-md mx-auto relative">
 
                     <NavLink to="/" className={navLinkClass}>

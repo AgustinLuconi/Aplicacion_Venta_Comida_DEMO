@@ -408,7 +408,7 @@ export default function Menu() {
                         </button>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
                         {filteredProducts.map((product, index) => (
                             <div
                                 key={product.id}
@@ -531,7 +531,7 @@ export default function Menu() {
             {/* Product Form Side Panel */}
             {isFormOpen && (
                 <div className="fixed inset-0 z-50">
-                    <div className="relative bg-surface-light dark:bg-surface-dark w-full h-full flex flex-col overflow-hidden">
+                    <div className="relative bg-surface-light dark:bg-surface-dark w-full h-full md:max-w-2xl md:mx-auto md:shadow-2xl flex flex-col overflow-hidden">
                         <header className="flex items-center justify-between px-4 py-3 bg-background-light dark:bg-background-dark border-b border-border-light dark:border-border-dark shrink-0">
                             <button
                                 onClick={() => setIsFormOpen(false)}
