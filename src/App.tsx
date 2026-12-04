@@ -4,7 +4,8 @@ import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from './firebase';
-import { LanguageProvider } from './contexts/LanguageContext';
+import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
+import BurgerLogo from './components/BurgerLogo';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import UpdateDialog from './components/UpdateDialog';
 
@@ -77,13 +78,37 @@ function Shell({ children }: { children: ReactNode }) {
     return <div className="w-full max-w-3xl mx-auto">{children}</div>;
 }
 
-// Login y registro: en pantallas anchas se muestra como una tarjeta centrada
-// (sin parecer una pantalla de teléfono); en móvil ocupa toda la pantalla.
+// Login y registro, según el ancho de pantalla:
+//  · móvil (<768 px): pantalla completa, como la app
+//  · tablet (768–1023 px): tarjeta centrada
+//  · escritorio (≥1024 px): pantalla dividida, panel de marca a la izquierda y formulario a la derecha
 function AuthShell({ children }: { children: ReactNode }) {
+    const { t } = useLanguage();
     return (
-        <div className="w-full min-h-screen md:flex md:items-center md:justify-center md:p-8">
-            <div className="w-full md:max-w-md md:[&>div]:min-h-0 md:[&>div]:rounded-3xl md:[&>div]:overflow-hidden md:[&>div]:shadow-xl md:[&>div]:border md:[&>div]:border-border-light md:[&>div]:bg-surface-light dark:md:[&>div]:border-border-dark dark:md:[&>div]:bg-surface-dark">
-                {children}
+        <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
+            {/* Panel de marca: solo en pantallas grandes */}
+            <aside className="hidden lg:flex relative overflow-hidden flex-col items-start justify-end p-14 text-white">
+                <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary/90 to-amber-700" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
+                <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/10" />
+                <div className="absolute top-40 right-24 w-40 h-40 rounded-full bg-white/10" />
+                <div className="absolute -bottom-32 -left-20 w-80 h-80 rounded-full bg-black/10" />
+                <div className="relative max-w-md">
+                    <div className="brightness-0 invert"><BurgerLogo size="xl" variant="light" /></div>
+                    <p className="mt-4 text-2xl font-bold leading-snug text-white/90">
+                        {t('register.bannerSubtitle')}
+                    </p>
+                </div>
+            </aside>
+
+            {/* Formulario */}
+            <div className="w-full md:flex md:items-center md:justify-center md:p-8 lg:min-h-screen lg:p-12">
+                <div className="w-full md:max-w-md
+                    md:[&>div]:min-h-0 md:[&>div]:rounded-3xl md:[&>div]:overflow-hidden md:[&>div]:shadow-xl md:[&>div]:border md:[&>div]:border-border-light md:[&>div]:bg-surface-light dark:md:[&>div]:border-border-dark dark:md:[&>div]:bg-surface-dark
+                    lg:[&>div]:rounded-none lg:[&>div]:shadow-none lg:[&>div]:border-0 lg:[&>div]:bg-transparent dark:lg:[&>div]:bg-transparent
+                    lg:[&>div>div:nth-child(2)]:hidden">
+                    {children}
+                </div>
             </div>
         </div>
     );
