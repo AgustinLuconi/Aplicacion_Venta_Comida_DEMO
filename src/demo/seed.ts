@@ -1,5 +1,15 @@
-import type { Data, Ingredient, Product, Sale, SaleItem } from './types';
-import { addDays, iso } from './format';
+import { Timestamp, loadCollections } from './firestore';
+import { DEMO_UID } from './auth';
+import type { Budget, Client, Expense, Ingredient, Order, Product, Recipe, SaleItem, SaleRecord } from '../types';
+
+const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Foto de producto: la demo no usa imágenes reales, se dibuja un emoji sobre un fondo cálido. */
+const emojiImage = (e: string) =>
+    'data:image/svg+xml,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde5d6"/><stop offset="1" stop-color="#fbd0a8"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><text x="100" y="128" font-size="96" text-anchor="middle">${e}</text></svg>`,
+    );
 
 /** PRNG determinista para que la demo siempre arranque con la misma "historia". */
 function rng(seed: number) {
@@ -11,12 +21,13 @@ function rng(seed: number) {
   };
 }
 
-export function buildSeed(): Data {
+/** Carga el negocio ficticio (relativo a la fecha de hoy) como si fuera la base de datos del usuario demo. */
+export function seedDemoData() {
   const now = new Date();
   const rand = rng(2026);
 
-  const ing = (id: string, name: string, category: Ingredient['category'], unit: string, cost: number, stock: number, minStock: number): Ingredient =>
-    ({ id, name, category, unit, cost, stock, minStock });
+  const ing = (id: string, name: string, category: Ingredient['category'], unit: string, cost: number, stock: number, _minStock: number): Ingredient =>
+    ({ id, name, category, unit, cost, stock });
 
   const ingredients: Ingredient[] = [
     ing('i_carne', 'Carne molida especial', 'Carnes', 'kg', 9200, 14, 5),
@@ -46,7 +57,7 @@ export function buildSeed(): Data {
     id: string, name: string, category: string, emoji: string, price: number, description: string,
     recipe: [string, number][], packaging: [string, number][] = [], recipeYield = 1, targetMargin = 55, otherExpenses = 0,
   ): Product => ({
-    id, name, category, emoji, price, description,
+    id, name, category, image: emojiImage(emoji), price, description,
     recipe: recipe.map(([ingredientId, quantity]) => ({ ingredientId, quantity })),
     packagingItems: packaging.map(([ingredientId, quantity]) => ({ ingredientId, quantity })),
     recipeYield, targetMargin, otherExpenses,
@@ -78,7 +89,7 @@ export function buildSeed(): Data {
       [['i_cacao', 0.12], ['i_harina', 0.25], ['i_azucar', 0.3], ['i_manteca', 0.2], ['i_huevo', 6]], [['i_caja', 6]], 12, 65, 120),
   ];
 
-  const clients = [
+  const clients: Client[] = [
     { id: 'c_1', name: 'Lucía Fernández', phone: '+54 9 11 5555-0101', email: 'lucia@ejemplo.com', notes: 'Prefiere sin cebolla.' },
     { id: 'c_2', name: 'Martín Gómez', phone: '+54 9 11 5555-0102', email: 'martin@ejemplo.com', notes: 'Pedidos grandes para la oficina.' },
     { id: 'c_3', name: 'Sofía Ramírez', phone: '+54 9 11 5555-0103', email: '', notes: 'Cumpleaños el 14 de marzo.' },
@@ -88,7 +99,7 @@ export function buildSeed(): Data {
   ];
 
   // ---- Ventas: últimos 30 días (más movimiento viernes/sábado) ----
-  const sales: Sale[] = [];
+  const sales: SaleRecord[] = [];
   const weights = [0.8, 0.6, 0.7, 0.8, 1.0, 1.5, 1.6]; // dom..sáb
   const methods = ['efectivo', 'efectivo', 'transferencia', 'mercadopago'] as const;
   let n = 0;
@@ -113,7 +124,7 @@ export function buildSeed(): Data {
         id: `s_${++n}`,
         amount: items.reduce((s, i) => s + i.price * i.quantity, 0),
         items,
-        ts: when.getTime(),
+        timestamp: Timestamp.fromDate(when),
         status: 'completed',
         paymentMethod: methods[Math.floor(rand() * methods.length)],
         ...(client && { clientId: client.id, clientName: client.name }),
@@ -127,41 +138,41 @@ export function buildSeed(): Data {
       { productId: 'p_doble', name: 'Doble Cheddar', price: 10200, quantity: 2 },
       { productId: 'p_cola', name: 'Gaseosa 500 ml', price: 2400, quantity: 2 },
     ],
-    ts: Date.now() - 50 * 60000, status: 'pending', paymentMethod: 'pendiente',
+    timestamp: Timestamp.fromMillis(Date.now() - 50 * 60000), status: 'pending', paymentMethod: 'pendiente',
     clientId: 'c_2', clientName: 'Martín Gómez',
   });
-  sales.sort((a, b) => a.ts - b.ts);
-
-  const d = (off: number) => iso(addDays(now, off));
-  const orders = [
+  
+  const ago = (ms: number) => Timestamp.fromMillis(Date.now() - ms);
+  const d = (off: number) => { const x = addDays(now, off); x.setHours(12, 0, 0, 0); return Timestamp.fromDate(x); };
+  const orders: (Omit<Order, 'id'> & { id: string })[] = [
     {
       id: 'o_1', clientName: 'Martín Gómez', clientPhone: '+54 9 11 5555-0102', deliveryDate: d(-1),
       items: [{ productId: 'p_clasica', name: 'Clásica', price: 7800, quantity: 6 }, { productId: 'p_papas', name: 'Papas rústicas', price: 4200, quantity: 3 }],
-      totalAmount: 7800 * 6 + 4200 * 3, deposit: 20000, status: 'pending' as const, notes: 'Entrega en oficina, piso 4.', createdAt: Date.now() - 3 * 864e5,
+      totalAmount: 7800 * 6 + 4200 * 3, deposit: 20000, status: 'pending' as const, notes: 'Entrega en oficina, piso 4.', createdAt: ago(3 * 864e5),
     },
     {
       id: 'o_2', clientName: 'Sofía Ramírez', clientPhone: '+54 9 11 5555-0103', deliveryDate: d(0),
       items: [{ productId: 'p_brownie', name: 'Brownie con helado', price: 5400, quantity: 8 }],
-      totalAmount: 5400 * 8, deposit: 15000, status: 'ready' as const, notes: 'Cumple sorpresa, no tocar timbre.', createdAt: Date.now() - 2 * 864e5,
+      totalAmount: 5400 * 8, deposit: 15000, status: 'ready' as const, notes: 'Cumple sorpresa, no tocar timbre.', createdAt: ago(2 * 864e5),
     },
     {
       id: 'o_3', clientName: 'Club Atlético Demo', clientPhone: '+54 9 11 5555-0104', deliveryDate: d(0),
       items: [{ productId: 'p_doble', name: 'Doble Cheddar', price: 10200, quantity: 12 }, { productId: 'p_cola', name: 'Gaseosa 500 ml', price: 2400, quantity: 12 }],
-      totalAmount: 10200 * 12 + 2400 * 12, deposit: 50000, status: 'pending' as const, notes: '', createdAt: Date.now() - 864e5,
+      totalAmount: 10200 * 12 + 2400 * 12, deposit: 50000, status: 'pending' as const, notes: '', createdAt: ago(864e5),
     },
     {
       id: 'o_4', clientName: 'Lucía Fernández', clientPhone: '+54 9 11 5555-0101', deliveryDate: d(3),
       items: [{ productId: 'p_cesar', name: 'Ensalada César', price: 7200, quantity: 4 }, { productId: 'p_limonada', name: 'Limonada casera', price: 3100, quantity: 4 }],
-      totalAmount: 7200 * 4 + 3100 * 4, deposit: 0, status: 'pending' as const, notes: 'Sin crutones en dos de ellas.', createdAt: Date.now() - 36e5,
+      totalAmount: 7200 * 4 + 3100 * 4, deposit: 0, status: 'pending' as const, notes: 'Sin crutones en dos de ellas.', createdAt: ago(36e5),
     },
     {
       id: 'o_5', clientName: 'Valentina Paz', clientPhone: '+54 9 11 5555-0106', deliveryDate: d(-4),
       items: [{ productId: 'p_veggie', name: 'Veggie Palta', price: 9100, quantity: 3 }],
-      totalAmount: 9100 * 3, deposit: 9100 * 3, status: 'delivered' as const, notes: '', createdAt: Date.now() - 6 * 864e5,
+      totalAmount: 9100 * 3, deposit: 9100 * 3, status: 'delivered' as const, notes: '', createdAt: ago(6 * 864e5),
     },
   ];
 
-  const budgets = [
+  const budgets: (Omit<Budget, 'id'> & { id: string })[] = [
     {
       id: 'b_1', eventName: 'Cumpleaños de 15', clientName: 'Sofía Ramírez', clientPhone: '+54 9 11 5555-0103', eventDate: d(21),
       items: [
@@ -170,7 +181,7 @@ export function buildSeed(): Data {
         { productId: 'p_brownie', productName: 'Brownie con helado', quantity: 40, unitPrice: 5400 },
       ],
       subtotal: 40 * 7800 + 20 * 4200 + 40 * 5400, discount: 30000, total: 40 * 7800 + 20 * 4200 + 40 * 5400 - 30000,
-      notes: 'Incluye entrega y armado en el salón.', status: 'draft' as const, createdAt: Date.now() - 2 * 864e5,
+      notes: 'Incluye entrega y armado en el salón.', status: 'draft' as const, createdAt: ago(2 * 864e5),
     },
     {
       id: 'b_2', eventName: 'Torneo de verano', clientName: 'Club Atlético Demo', clientPhone: '+54 9 11 5555-0104', eventDate: d(35),
@@ -179,12 +190,12 @@ export function buildSeed(): Data {
         { productId: 'p_cola', productName: 'Gaseosa 500 ml', quantity: 60, unitPrice: 2400 },
       ],
       subtotal: 60 * 10200 + 60 * 2400, discount: 0, total: 60 * 10200 + 60 * 2400,
-      notes: '', status: 'draft' as const, createdAt: Date.now() - 864e5,
+      notes: '', status: 'draft' as const, createdAt: ago(864e5),
     },
     {
       id: 'b_3', eventName: 'Desayuno de equipo', clientName: 'Tomás Herrera', clientPhone: '+54 9 11 5555-0105', eventDate: d(-10),
       items: [{ productId: 'p_limonada', productName: 'Limonada casera', quantity: 15, unitPrice: 3100 }],
-      subtotal: 15 * 3100, discount: 0, total: 15 * 3100, notes: '', status: 'rejected' as const, createdAt: Date.now() - 14 * 864e5,
+      subtotal: 15 * 3100, discount: 0, total: 15 * 3100, notes: '', status: 'rejected' as const, createdAt: ago(14 * 864e5),
     },
   ];
 
@@ -195,9 +206,9 @@ export function buildSeed(): Data {
     x.setDate(Math.min(day, last));
     return iso(x > now ? now : x);
   };
-  const exp = (id: string, amount: number, category: Data['expenses'][number]['category'], description: string, monthOffset: number, day: number) =>
-    ({ id, amount, category, description, date: md(monthOffset, day), createdAt: Date.now() - (monthOffset * -30 + (31 - day)) * 864e5 });
-  const expenses = [
+  const exp = (id: string, amount: number, category: Expense['category'], description: string, monthOffset: number, day: number) =>
+    ({ id, amount, category, description, date: md(monthOffset, day), createdAt: ago((monthOffset * -30 + (31 - day)) * 864e5) });
+  const expenses: (Omit<Expense, 'id'> & { id: string })[] = [
     exp('e_1', 62000, 'Ingredientes', 'Carnes y panificados — proveedor mayorista', 0, 2),
     exp('e_2', 36500, 'Packaging', 'Cajas y bolsas de papel', 0, 3),
     exp('e_3', 28000, 'Servicios', 'Gas y electricidad', 0, 4),
@@ -210,45 +221,61 @@ export function buildSeed(): Data {
     exp('e_10', 47000, 'Servicios', 'Internet y gas', -1, 10),
   ];
 
-  const recipes = [
+  const recipes: (Omit<Recipe, 'id'> & { id: string })[] = [
     {
-      id: 'r_1', name: 'Medallón smash de la casa', description: 'Base de todas nuestras hamburguesas.', emoji: '🍔', category: 'Burgers',
+      id: 'r_1', name: 'Medallón smash de la casa', description: 'Base de todas nuestras hamburguesas.', image: emojiImage('🍔'), category: 'Burgers',
       prepTime: 15, cookTime: 6, servings: 8,
       ingredients: ['1 kg Carne molida especial', '8 un Pan de hamburguesa', '8 un Queso cheddar (feta)', '40 g Sal gruesa'],
       packaging: ['8 un Caja para hamburguesa'],
       procedure: [
-        { title: 'Armar las bolitas', description: 'Dividir la carne en bolitas de 125 g sin amasar de más y reservar en frío.' },
-        { title: 'Plancha a fuego fuerte', description: 'Aplastar cada bolita 10 segundos sobre la plancha caliente y salar.' },
-        { title: 'Dar vuelta y gratinar', description: 'Al dorar los bordes, girar, sumar el cheddar y tapar 20 segundos.' },
-        { title: 'Montar', description: 'Tostar el pan, armar con salsa y entregar enseguida.' },
+
+        { stepNumber: 1, title: 'Armar las bolitas', description: 'Dividir la carne en bolitas de 125 g sin amasar de más y reservar en frío.' },
+        { stepNumber: 2, title: 'Plancha a fuego fuerte', description: 'Aplastar cada bolita 10 segundos sobre la plancha caliente y salar.' },
+        { stepNumber: 3, title: 'Dar vuelta y gratinar', description: 'Al dorar los bordes, girar, sumar el cheddar y tapar 20 segundos.' },
+        { stepNumber: 4, title: 'Montar', description: 'Tostar el pan, armar con salsa y entregar enseguida.' },
       ],
-      allergens: 'Gluten, lácteos.',
+      allergenInfo: 'Gluten, lácteos.',
     },
     {
-      id: 'r_2', name: 'Brownie de cacao', description: 'Húmedo por dentro, borde crocante.', emoji: '🍫', category: 'Desserts',
+      id: 'r_2', name: 'Brownie de cacao', description: 'Húmedo por dentro, borde crocante.', image: emojiImage('🍫'), category: 'Desserts',
       prepTime: 20, cookTime: 30, servings: 12,
       ingredients: ['120 g Cacao amargo', '250 g Harina 000', '300 g Azúcar', '200 g Manteca', '6 un Huevos'],
       packaging: ['6 un Caja para hamburguesa'],
       procedure: [
-        { title: 'Derretir', description: 'Fundir la manteca con el cacao a baño María.' },
-        { title: 'Mezclar', description: 'Sumar azúcar, huevos y por último la harina tamizada.' },
-        { title: 'Hornear', description: 'Horno a 180 °C por 30 minutos y dejar enfriar antes de cortar.' },
+
+        { stepNumber: 1, title: 'Derretir', description: 'Fundir la manteca con el cacao a baño María.' },
+        { stepNumber: 2, title: 'Mezclar', description: 'Sumar azúcar, huevos y por último la harina tamizada.' },
+        { stepNumber: 3, title: 'Hornear', description: 'Horno a 180 °C por 30 minutos y dejar enfriar antes de cortar.' },
       ],
-      allergens: 'Gluten, lácteos, huevo.',
+      allergenInfo: 'Gluten, lácteos, huevo.',
     },
     {
-      id: 'r_3', name: 'Papas rústicas', description: 'Con piel, horneadas y fritas.', emoji: '🍟', category: 'Sides',
+      id: 'r_3', name: 'Papas rústicas', description: 'Con piel, horneadas y fritas.', image: emojiImage('🍟'), category: 'Sides',
       prepTime: 10, cookTime: 25, servings: 4,
       ingredients: ['1.2 kg Papa', '20 g Manteca'],
       packaging: ['4 un Bolsa de papel'],
       procedure: [
-        { title: 'Cortar', description: 'Cortar en gajos gruesos sin pelar y lavar bien.' },
-        { title: 'Precocer', description: 'Hervir 8 minutos, escurrir y secar.' },
-        { title: 'Freír', description: 'Freír a 180 °C hasta dorar y condimentar.' },
+
+        { stepNumber: 1, title: 'Cortar', description: 'Cortar en gajos gruesos sin pelar y lavar bien.' },
+        { stepNumber: 2, title: 'Precocer', description: 'Hervir 8 minutos, escurrir y secar.' },
+        { stepNumber: 3, title: 'Freír', description: 'Freír a 180 °C hasta dorar y condimentar.' },
       ],
-      allergens: 'Lácteos.',
+      allergenInfo: 'Lácteos.',
     },
   ];
 
-  return { products, ingredients, clients, sales, orders, budgets, expenses, recipes, productionLogs: [] };
+  const byId = <T extends { id: string }>(rows: T[]) =>
+    Object.fromEntries(rows.map(({ id, ...rest }) => [id, rest as Record<string, unknown>]));
+  const base = `users/${DEMO_UID}`;
+  loadCollections({
+    [`${base}/products`]: byId(products),
+    [`${base}/ingredients`]: byId(ingredients),
+    [`${base}/clients`]: byId(clients),
+    [`${base}/sales`]: byId(sales),
+    [`${base}/orders`]: byId(orders),
+    [`${base}/budgets`]: byId(budgets),
+    [`${base}/expenses`]: byId(expenses),
+    [`${base}/recipes`]: byId(recipes),
+    [`${base}/productionLogs`]: {},
+  });
 }

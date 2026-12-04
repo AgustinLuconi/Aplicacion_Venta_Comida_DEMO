@@ -1,90 +1,166 @@
-import { useEffect } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { StoreProvider } from './lib/store';
-import { SessionProvider, useSession, useTheme } from './lib/session';
-import { ToastProvider } from './components/ui';
-import Layout from './components/Layout';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import NewSale from './pages/NewSale';
-import Menu from './pages/Menu';
-import Sales from './pages/Sales';
-import Inventory from './pages/Inventory';
-import Orders from './pages/Orders';
-import Budgets from './pages/Budgets';
-import Expenses from './pages/Expenses';
-import Production from './pages/Production';
-import CostCalculator from './pages/CostCalculator';
-import Clients from './pages/Clients';
-import RecipesList from './pages/RecipesList';
-import RecipeDetail from './pages/RecipeDetail';
-import CreateEntry from './pages/CreateEntry';
-import IngredientReport from './pages/IngredientReport';
-import Profile from './pages/Profile';
+import { lazy, Suspense, Component, type ReactNode } from 'react';
+// DEMO: HashRouter en lugar de BrowserRouter para que los enlaces directos funcionen en hosting estático sin reglas de reescritura
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth } from './firebase';
+import { LanguageProvider } from './contexts/LanguageContext';
+import { useAppUpdate } from './hooks/useAppUpdate';
+import UpdateDialog from './components/UpdateDialog';
 
-function Guard({ children }: { children: React.ReactNode }) {
-  const { signedIn } = useSession();
-  return signedIn ? <>{children}</> : <Navigate to="/login" replace />;
+/* ── Error Boundary ──────────────────────────────────────────────────────── */
+class ErrorBoundary extends Component<
+    { children: ReactNode },
+    { hasError: boolean; message: string }
+> {
+    state = { hasError: false, message: '' };
+
+    static getDerivedStateFromError(error: Error) {
+        return { hasError: true, message: error.message };
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="flex flex-col items-center justify-center min-h-screen bg-background-light dark:bg-background-dark px-6 text-center gap-4">
+                    <span className="material-symbols-outlined text-5xl text-red-400">error</span>
+                    <h1 className="text-xl font-bold text-text-main-light dark:text-text-main-dark">
+                        Algo salió mal
+                    </h1>
+                    <p className="text-sm text-text-sub-light dark:text-text-sub-dark max-w-xs">
+                        {this.state.message || 'Ocurrió un error inesperado. Recargá la app.'}
+                    </p>
+                    <button
+                        onClick={() => window.location.reload()}
+                        className="mt-2 px-6 py-3 bg-primary text-white font-bold rounded-2xl active:scale-95 transition-transform"
+                    >
+                        Recargar
+                    </button>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
 }
 
-/** Cada navegación vuelve al tope del scroll del contenedor "app-shell". */
-function ScrollTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { document.querySelector('.app-scroll')?.scrollTo(0, 0); }, [pathname]);
-  return null;
+// Route-based code splitting — each page loads only when first visited
+const Layout        = lazy(() => import('./components/Layout'));
+const Dashboard     = lazy(() => import('./pages/Dashboard'));
+const NewSale       = lazy(() => import('./pages/NewSale'));
+const Menu          = lazy(() => import('./pages/Menu'));
+const Sales         = lazy(() => import('./pages/Sales'));
+const Inventory     = lazy(() => import('./pages/Inventory'));
+const CostCalculator = lazy(() => import('./pages/CostCalculator'));
+const Profile       = lazy(() => import('./pages/Profile'));
+const Login         = lazy(() => import('./pages/Login'));
+const Register      = lazy(() => import('./pages/Register'));
+const CreateEntry   = lazy(() => import('./pages/CreateEntry'));
+const RecipeDetail  = lazy(() => import('./pages/RecipeDetail'));
+const Clients       = lazy(() => import('./pages/Clients'));
+const RecipesList   = lazy(() => import('./pages/RecipesList'));
+const Orders        = lazy(() => import('./pages/Orders'));
+const Production    = lazy(() => import('./pages/Production'));
+const Budgets       = lazy(() => import('./pages/Budgets'));
+const IngredientReport = lazy(() => import('./pages/IngredientReport'));
+const Expenses       = lazy(() => import('./pages/Expenses'));
+
+function PageLoader() {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background-light dark:bg-background-dark">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        </div>
+    );
 }
 
-function Routing() {
-  const { signedIn } = useSession();
-  const g = (el: React.ReactNode) => <Guard>{el}</Guard>;
-  return (
-    <>
-      <ScrollTop />
-      <Routes>
-        <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <Login />} />
-        <Route path="/new-sale" element={g(<NewSale />)} />
-        <Route path="/cost-calculator/:productId?" element={g(<CostCalculator />)} />
-        <Route path="/profile" element={g(<Profile />)} />
-        <Route path="/create-entry" element={g(<CreateEntry />)} />
-        <Route path="/recipe/:recipeId" element={g(<RecipeDetail />)} />
-        <Route path="/recipes" element={g(<RecipesList />)} />
-        <Route path="/clients" element={g(<Clients />)} />
-        <Route path="/menu" element={g(<Menu />)} />
-        <Route path="/production" element={g(<Production />)} />
-        <Route path="/ingredient-report" element={g(<IngredientReport />)} />
-        <Route element={g(<Layout />)}>
-          <Route index element={<Dashboard />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="sales" element={<Sales />} />
-          <Route path="inventory" element={<Inventory />} />
-          <Route path="budgets" element={<Budgets />} />
-          <Route path="expenses" element={<Expenses />} />
-        </Route>
-        <Route path="*" element={<Navigate to={signedIn ? '/' : '/login'} replace />} />
-      </Routes>
-    </>
-  );
+function ProtectedRoute({ isAuthenticated, children }: { isAuthenticated: boolean; children: ReactNode }) {
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    return <>{children}</>;
 }
 
-function Shell() {
-  useTheme();
-  return (
-    <div className="app-shell font-sans text-ink dark:text-ink-dark">
-      <HashRouter>
-        <ToastProvider>
-          <div className="app-scroll"><Routing /></div>
-        </ToastProvider>
-      </HashRouter>
-    </div>
-  );
+function AppUpdateChecker({ isAuthenticated }: { isAuthenticated: boolean }) {
+    const { updateInfo, progress, downloadState, downloadError, handleDownload, handleRequestPermission, dismiss, retryDownload } =
+        useAppUpdate(isAuthenticated);
+
+    if (!updateInfo) return null;
+
+    return (
+        <UpdateDialog
+            updateInfo={updateInfo}
+            progress={progress}
+            downloadState={downloadState}
+            downloadError={downloadError}
+            onDownload={handleDownload}
+            onRequestPermission={handleRequestPermission}
+            onDismiss={dismiss}
+            onRetry={retryDownload}
+        />
+    );
 }
 
-export default function App() {
-  return (
-    <SessionProvider>
-      <StoreProvider>
-        <Shell />
-      </StoreProvider>
-    </SessionProvider>
-  );
+function App() {
+    // undefined = auth state not yet resolved; null = signed out
+    const [user, setUser] = useState<User | null | undefined>(undefined);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            // Only accept non-anonymous users as "authenticated"
+            setUser(currentUser ?? null);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    // Show loader while Firebase resolves the auth state
+    if (user === undefined) return <PageLoader />;
+
+    const isAuthenticated = user !== null && !user.isAnonymous;
+
+    return (
+        <ErrorBoundary>
+        <LanguageProvider>
+            {isAuthenticated && <AppUpdateChecker isAuthenticated={isAuthenticated} />}
+            <HashRouter>
+                <Suspense fallback={<PageLoader />}>
+                    <Routes>
+                        {/* Public */}
+                        <Route
+                            path="/login"
+                            element={isAuthenticated ? <Navigate to="/" replace /> : <Login />}
+                        />
+                        <Route
+                            path="/register"
+                            element={isAuthenticated ? <Navigate to="/" replace /> : <Register />}
+                        />
+
+                        {/* Protected — standalone pages (no bottom nav) */}
+                        <Route path="/new-sale" element={<ProtectedRoute isAuthenticated={isAuthenticated}><NewSale /></ProtectedRoute>} />
+                        <Route path="/cost-calculator/:productId?" element={<ProtectedRoute isAuthenticated={isAuthenticated}><CostCalculator /></ProtectedRoute>} />
+                        <Route path="/profile" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Profile /></ProtectedRoute>} />
+                        <Route path="/create-entry" element={<ProtectedRoute isAuthenticated={isAuthenticated}><CreateEntry /></ProtectedRoute>} />
+                        <Route path="/recipe/:recipeId" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RecipeDetail /></ProtectedRoute>} />
+                        <Route path="/clients" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Clients /></ProtectedRoute>} />
+                        <Route path="/recipes" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RecipesList /></ProtectedRoute>} />
+                        <Route path="/production" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Production /></ProtectedRoute>} />
+                        <Route path="/ingredient-report" element={<ProtectedRoute isAuthenticated={isAuthenticated}><IngredientReport /></ProtectedRoute>} />
+
+                        {/* Protected — pages WITH bottom navigation */}
+                        <Route path="/" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Layout /></ProtectedRoute>}>
+                            <Route index element={<Dashboard />} />
+                            <Route path="menu" element={<Menu />} />
+                            <Route path="sales" element={<Sales />} />
+                            <Route path="inventory" element={<Inventory />} />
+                            <Route path="orders" element={<Orders />} />
+                            <Route path="budgets" element={<Budgets />} />
+                            <Route path="expenses" element={<Expenses />} />
+                        </Route>
+
+                        {/* Catch-all */}
+                        <Route path="*" element={<Navigate to={isAuthenticated ? '/' : '/login'} replace />} />
+                    </Routes>
+                </Suspense>
+            </HashRouter>
+        </LanguageProvider>
+        </ErrorBoundary>
+    );
 }
+
+export default App;

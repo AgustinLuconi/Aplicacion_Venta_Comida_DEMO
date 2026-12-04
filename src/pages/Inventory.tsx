@@ -1,143 +1,537 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Boxes, MoreVertical, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useStore } from '../lib/store';
-import { INGREDIENT_CATEGORIES, UNITS, type IngredientCategory } from '../lib/types';
-import { money, num } from '../lib/format';
-import { Chips, Confirm, Empty, Fab, Field, FormError, PageHeader, Sheet, toNum, useToast } from '../components/ui';
+import { useState, useEffect, useMemo } from 'react';
+import { onSnapshot, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { userCol, userDoc } from '../utils/db';
+import { useLanguage } from '../contexts/LanguageContext';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { useNavigate } from 'react-router-dom';
+import { FlaskConical, ShoppingCart } from 'lucide-react';
+import type { Ingredient, IngredientCategory } from '../types';
 
-type Sort = 'name' | 'cost-asc' | 'cost-desc' | 'category' | 'stock';
-const SORTS: { key: Sort; label: string }[] = [
-  { key: 'name', label: 'Nombre' }, { key: 'cost-asc', label: 'Costo ↑' }, { key: 'cost-desc', label: 'Costo ↓' },
-  { key: 'category', label: 'Categoría' }, { key: 'stock', label: 'Stock más bajo' },
-];
-const ICON: Record<IngredientCategory, string> = { Secos: '🌾', Verduras: '🥬', Lácteos: '🧀', Carnes: '🥩', Packaging: '📦', Otro: '🧂' };
-const blank = { name: '', cost: '', stock: '', unit: 'kg', category: 'Secos' as IngredientCategory, minStock: '' };
+const CATEGORIES = ['Secos', 'Verduras', 'Lácteos', 'Carnes', 'Packaging', 'Otro'] as const;
+const UNITS = ['kg', 'g', 'L', 'ml', 'un', 'pack', 'bolsa', 'lata'];
+
+const getCategoryIcon = (category: string) => {
+    switch (category) {
+        case 'Secos': return 'cookie';
+        case 'Verduras': return 'grass';
+        case 'Lácteos': return 'water_drop';
+        case 'Carnes': return 'set_meal';
+        case 'Packaging': return 'package_2';
+        default: return 'inventory_2';
+    }
+};
+
+const getCategoryColors = (category: string) => {
+    switch (category) {
+        case 'Secos': return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400';
+        case 'Verduras': return 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400';
+        case 'Lácteos': return 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400';
+        case 'Carnes': return 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400';
+        case 'Packaging': return 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400';
+        default: return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+    }
+};
+
+type SortType = 'name' | 'cost-asc' | 'cost-desc' | 'category';
 
 export default function Inventory() {
-  const toast = useToast();
-  const { data, saveIngredient, deleteIngredient } = useStore();
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('Todos');
-  const [sort, setSort] = useState<Sort>('name');
-  const [onlyLow, setOnlyLow] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
-  const [menu, setMenu] = useState<string | null>(null);
-  const [form, setForm] = useState<typeof blank | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [del, setDel] = useState<string | null>(null);
+    const { t } = useLanguage();
+    const navigate = useNavigate();
+    const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [activeFilter, setActiveFilter] = useState<string>('Todos');
+    const [sortBy, setSortBy] = useState<SortType>('name');
+    const [showSortMenu, setShowSortMenu] = useState(false);
 
-  const low = (i: { stock: number; minStock: number }) => i.stock <= i.minStock;
-  const lowCount = data.ingredients.filter(low).length;
-  const stockValue = data.ingredients.reduce((s, i) => s + i.cost * i.stock, 0);
-
-  const list = useMemo(() => {
-    const l = data.ingredients.filter((i) => (cat === 'Todos' || i.category === cat) && (!onlyLow || low(i)) && i.name.toLowerCase().includes(q.toLowerCase()));
-    l.sort((a, b) => {
-      if (sort === 'cost-asc') return a.cost - b.cost;
-      if (sort === 'cost-desc') return b.cost - a.cost;
-      if (sort === 'category') return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
-      if (sort === 'stock') return a.stock / (a.minStock || 1) - b.stock / (b.minStock || 1);
-      return a.name.localeCompare(b.name);
+    // Form state
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [formData, setFormData] = useState({
+        name: '',
+        description: '',
+        cost: '',
+        stock: '',
+        unit: 'kg',
+        category: 'Secos' as IngredientCategory
     });
-    return l;
-  }, [data.ingredients, q, cat, sort, onlyLow]);
 
-  const openEdit = (id: string) => {
-    const i = data.ingredients.find((x) => x.id === id)!;
-    setEditId(id); setErr(null); setMenu(null);
-    setForm({ name: i.name, cost: String(i.cost), stock: String(i.stock), unit: i.unit, category: i.category, minStock: String(i.minStock) });
-  };
-  const save = () => {
-    if (!form) return;
-    if (!form.name.trim() || form.cost === '' || form.stock === '') return setErr('Completá nombre, costo y stock.');
-    const cost = toNum(form.cost), stock = toNum(form.stock);
-    if (cost < 0 || stock < 0) return setErr('Costo y stock no pueden ser negativos.');
-    saveIngredient({ id: editId ?? undefined, name: form.name.trim(), cost, stock, unit: form.unit, category: form.category, minStock: toNum(form.minStock) });
-    toast(editId ? 'Insumo actualizado' : 'Insumo agregado');
-    setForm(null);
-  };
+    // Context menu state
+    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  return (
-    <div>
-      <PageHeader title="Stock" icon={<Boxes size={22} />} sub={`${data.ingredients.length} insumos · valor ${money(stockValue)}`}
-        right={
-          <button aria-label="Ordenar" onClick={() => setSortOpen(!sortOpen)} className={`rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/10 ${sort !== 'name' ? 'text-primary' : 'muted'}`}><SlidersHorizontal size={22} /></button>
-        } />
-      {sortOpen && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setSortOpen(false)} />
-          <div className="card animate-fade-in absolute right-4 top-16 z-40 w-48 overflow-hidden shadow-2xl">
-            {SORTS.map((s) => (
-              <button key={s.key} onClick={() => { setSort(s.key); setSortOpen(false); }} className={`block w-full px-4 py-3 text-left text-sm font-medium hover:bg-primary/10 ${sort === s.key ? 'font-bold text-primary' : ''}`}>{s.label}</button>
-            ))}
-          </div>
-        </>
-      )}
+    // Delete confirmation
+    const [confirmDelete, setConfirmDelete] = useState<{ open: boolean; ingredientId: string }>({ open: false, ingredientId: '' });
 
-      <div className="space-y-3 px-4">
-        <div className="relative">
-          <Search size={18} className="muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input className="input pl-10" placeholder="Buscar insumo…" aria-label="Buscar insumo" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <Chips label="Categorías" value={cat} onChange={setCat}
-          options={[{ key: 'Todos', label: 'Todos' }, ...INGREDIENT_CATEGORIES.map((c) => ({ key: c as string, label: c }))]} />
-        {lowCount > 0 && (
-          <button onClick={() => setOnlyLow(!onlyLow)} aria-pressed={onlyLow}
-            className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-bold transition ${onlyLow ? 'border-red-400 bg-red-500 text-white' : 'border-red-200 bg-red-50 text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400'}`}>
-            <AlertTriangle size={16} /> {lowCount} insumo{lowCount > 1 ? 's' : ''} con stock bajo {onlyLow ? '(mostrando solo esos)' : '— tocá para filtrar'}
-          </button>
-        )}
-      </div>
+    useEffect(() => {
+        const unsubscribe = onSnapshot(
+            userCol('ingredients'),
+            (snapshot) => {
+                const fetched = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                })) as Ingredient[];
+                setIngredients(fetched);
+                setLoading(false);
+            },
+            (error) => {
+                console.error("Error loading ingredients in Inventory:", error);
+                setLoading(false);
+            }
+        );
+        return () => unsubscribe();
+    }, []);
 
-      <div className="mt-4 space-y-2.5 px-4 pb-4">
-        {list.length === 0 && <Empty icon={<Boxes size={44} />} text="No hay insumos para mostrar" />}
-        {list.map((i) => (
-          <div key={i.id} className="card relative flex items-center gap-3 p-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-2xl" aria-hidden>{ICON[i.category]}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-bold">{i.name}</p>
-              <p className="muted text-xs">{i.category} · {money(i.cost)}/{i.unit}</p>
-            </div>
-            <div className="text-right">
-              <p className={`text-sm font-bold ${low(i) ? 'text-red-500' : ''}`}>{num(i.stock)} {i.unit}</p>
-              {low(i) && <p className="text-[10px] font-bold uppercase text-red-500">Stock bajo</p>}
-            </div>
-            <button aria-label={`Opciones de ${i.name}`} onClick={() => setMenu(menu === i.id ? null : i.id)} className="muted rounded-full p-1.5 hover:bg-black/5 dark:hover:bg-white/10"><MoreVertical size={18} /></button>
-            {menu === i.id && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setMenu(null)} />
-                <div className="card animate-pop absolute right-3 top-12 z-20 w-40 overflow-hidden shadow-xl">
-                  <button onClick={() => openEdit(i.id)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium hover:bg-primary/10"><Pencil size={15} /> Editar</button>
-                  <button onClick={() => { setDel(i.id); setMenu(null); }} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-red-500 hover:bg-red-500/10"><Trash2 size={15} /> Eliminar</button>
+    // Apply search, category filter, and sort — memoized to avoid recomputing on every render
+    const filteredIngredients = useMemo(() => ingredients
+        .filter(ing => {
+            const matchSearch = ing.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                ing.category.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchCategory = activeFilter === 'Todos' || ing.category === activeFilter;
+            return matchSearch && matchCategory;
+        })
+        .sort((a, b) => {
+            switch (sortBy) {
+                case 'name': return a.name.localeCompare(b.name);
+                case 'cost-asc': return a.cost - b.cost;
+                case 'cost-desc': return b.cost - a.cost;
+                case 'category': return a.category.localeCompare(b.category);
+                default: return 0;
+            }
+        }), [ingredients, searchTerm, activeFilter, sortBy]);
+
+    const openFormNew = () => {
+        setEditingId(null);
+        setFormData({ name: '', description: '', cost: '', stock: '', unit: 'kg', category: 'Secos' });
+        setIsFormOpen(true);
+        setOpenMenuId(null);
+    };
+
+    const openFormEdit = (i: Ingredient, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setEditingId(i.id);
+        setFormData({
+            name: i.name,
+            description: i.description || '',
+            cost: i.cost.toString(),
+            stock: (i.stock || 0).toString(),
+            unit: i.unit,
+            category: i.category
+        });
+        setIsFormOpen(true);
+        setOpenMenuId(null);
+    };
+
+    const handleDelete = (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setConfirmDelete({ open: true, ingredientId: id });
+        setOpenMenuId(null);
+    };
+
+    const confirmDeleteIngredient = async () => {
+        await deleteDoc(userDoc('ingredients', confirmDelete.ingredientId));
+        setConfirmDelete({ open: false, ingredientId: '' });
+    };
+
+    const handleSave = async () => {
+        if (!formData.name.trim() || !formData.cost || !formData.unit || !formData.stock) {
+            setFormError(t('inv.validationError'));
+            return;
+        }
+        setFormError(null);
+        setIsSaving(true);
+        try {
+            const payload = {
+                name: formData.name.trim(),
+                description: formData.description,
+                cost: parseFloat(formData.cost),
+                stock: parseFloat(formData.stock) || 0,
+                unit: formData.unit,
+                category: formData.category
+            };
+
+            if (editingId) {
+                await updateDoc(userDoc('ingredients', editingId), payload);
+            } else {
+                await addDoc(userCol('ingredients'), payload);
+            }
+            setIsFormOpen(false);
+        } catch (error) {
+            setFormError(t('inv.saveError'));
+            console.error(error);
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const sortOptions: { key: SortType; label: string; icon: string }[] = [
+        { key: 'name', label: t('inv.sortName'), icon: 'sort_by_alpha' },
+        { key: 'cost-asc', label: t('inv.sortCostAsc'), icon: 'trending_up' },
+        { key: 'cost-desc', label: t('inv.sortCostDesc'), icon: 'trending_down' },
+        { key: 'category', label: t('inv.sortCategory'), icon: 'category' },
+    ];
+
+    return (
+        <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col relative">
+
+            {/* Sticky Header with Actions, Search & Filter Chips */}
+            <header className="sticky top-0 z-30 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md border-b border-border-light/60 dark:border-border-dark/60 transition-colors duration-200 pt-safe">
+                {/* Row 1: title + sort/filter button */}
+                <div className="px-4 pt-3 pb-2 flex items-center justify-between">
+                    <h2 className="text-xl font-bold leading-tight tracking-tight text-text-main-light dark:text-text-main-dark">
+                        {t('inv.titleFull')}
+                    </h2>
+                    <div className="relative">
+                        <button
+                            onClick={() => setShowSortMenu(!showSortMenu)}
+                            className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
+                                showSortMenu || sortBy !== 'name'
+                                    ? 'bg-primary text-white shadow-sm shadow-primary/30'
+                                    : 'hover:bg-black/5 dark:hover:bg-white/10 text-text-main-light dark:text-text-main-dark'
+                            }`}
+                            title={t('inv.sortBy')}
+                        >
+                            <span className="material-symbols-outlined text-[24px]">filter_list</span>
+                        </button>
+
+                        {/* Sort Menu Dropdown */}
+                        {showSortMenu && (
+                            <>
+                                <div className="fixed inset-0 z-40 bg-black/25 backdrop-blur-xs" onClick={() => setShowSortMenu(false)} />
+                                <div className="absolute top-12 right-0 w-52 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark shadow-2xl rounded-2xl z-50 overflow-hidden animate-fade-in origin-top-right">
+                                    <div className="px-4 pt-3 pb-1 border-b border-border-light dark:border-border-dark/50">
+                                        <p className="text-xs font-bold uppercase tracking-wider text-text-sub-light dark:text-text-sub-dark">{t('inv.sortBy')}</p>
+                                    </div>
+                                    <div className="py-1">
+                                        {sortOptions.map(opt => (
+                                            <button
+                                                key={opt.key}
+                                                onClick={() => { setSortBy(opt.key); setShowSortMenu(false); }}
+                                                className={`w-full text-left px-4 py-2.5 text-sm font-medium flex items-center gap-2.5 transition-colors ${sortBy === opt.key
+                                                    ? 'text-primary bg-primary/10 font-bold'
+                                                    : 'text-text-main-light dark:text-text-main-dark hover:bg-black/5 dark:hover:bg-white/5'
+                                                    }`}
+                                            >
+                                                <span className="material-symbols-outlined text-[18px]">{opt.icon}</span>
+                                                <span>{opt.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
                 </div>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
 
-      <Fab label="Nuevo insumo" onClick={() => { setEditId(null); setErr(null); setForm({ ...blank }); }}><Plus size={28} /></Fab>
+                {/* Row 2: action buttons */}
+                <div className="px-4 pb-2 flex gap-2">
+                    <button
+                        onClick={() => navigate('/production')}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary hover:bg-primary/15 dark:hover:bg-primary/30 transition-colors text-sm font-bold active:scale-95"
+                    >
+                        <FlaskConical size={16} />
+                        {t('prod.production')}
+                    </button>
+                    <button
+                        onClick={() => navigate('/ingredient-report')}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors text-sm font-bold active:scale-95"
+                    >
+                        <ShoppingCart size={16} />
+                        {t('ingReport.purchaseReport')}
+                    </button>
+                </div>
 
-      <Sheet open={!!form} onClose={() => setForm(null)} title={editId ? 'Editar insumo' : 'Nuevo insumo'}
-        footer={<button className="btn-primary w-full" onClick={save}>{editId ? 'Guardar cambios' : 'Agregar insumo'}</button>}>
-        {form && (
-          <>
-            <FormError text={err} />
-            <Field label="Nombre"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej: Harina 000" /></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Costo por unidad"><input className="input" inputMode="decimal" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} placeholder="0" /></Field>
-              <Field label="Stock actual"><input className="input" inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="0" /></Field>
+                {/* Search Bar */}
+                <div className="px-4 py-2">
+                    <div className="relative flex items-center w-full h-11 rounded-xl focus-within:ring-2 focus-within:ring-primary/50 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark transition-all">
+                        <div className="grid place-items-center h-full w-10 text-text-sub-light dark:text-text-sub-dark">
+                            <span className="material-symbols-outlined text-[20px]">search</span>
+                        </div>
+                        <input
+                            className="peer h-full w-full outline-none text-sm text-text-main-light dark:text-text-main-dark pr-2 bg-transparent placeholder-text-sub-light dark:placeholder-text-sub-dark font-medium"
+                            placeholder={t('inv.searchPlaceholder')}
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                        {searchTerm && (
+                            <button onClick={() => setSearchTerm('')} className="pr-3 text-text-sub-light dark:text-text-sub-dark hover:text-primary">
+                                <span className="material-symbols-outlined text-[18px]">close</span>
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Category Filter Chips */}
+                <div className="px-4 pb-2.5 overflow-x-auto no-scrollbar">
+                    <div className="flex gap-2 min-w-max">
+                        {['Todos', ...CATEGORIES].map(cat => (
+                            <button
+                                key={cat}
+                                onClick={() => setActiveFilter(cat)}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${activeFilter === cat
+                                    ? 'bg-primary text-white shadow-sm shadow-primary/20'
+                                    : 'bg-surface-light dark:bg-surface-dark text-text-sub-light dark:text-text-sub-dark border border-border-light dark:border-border-dark hover:border-primary/50'
+                                    }`}
+                            >
+                                {cat}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </header>
+
+            {/* Inventory List */}
+            <main className="flex-1 overflow-y-auto pb-32 bg-background-light dark:bg-background-dark">
+                {/* List Header */}
+                <div className="flex items-center justify-between px-6 py-2 text-xs font-semibold text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider">
+                    <span>{t('inv.listIngredient')}</span>
+                    <div className="flex gap-6">
+                        <span>{t('inv.stock')}</span>
+                        <span>{t('inv.listPrice')}</span>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="flex justify-center p-10">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                    </div>
+                ) : filteredIngredients.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center pt-10 text-text-sub-light dark:text-text-sub-dark">
+                        <span className="material-symbols-outlined text-4xl mb-4 opacity-50">inventory_2</span>
+                        <p className="font-medium text-sm">{t('inv.notFound')}</p>
+                        <button onClick={openFormNew} className="mt-4 text-primary font-bold text-sm">{t('inv.addNew')}</button>
+                    </div>
+                ) : (
+                    <div className="flex flex-col divide-y divide-border-light dark:divide-border-dark">
+                        {filteredIngredients.map(item => (
+                            <div key={item.id} className="group flex items-center justify-between p-4 hover:bg-primary/5 dark:hover:bg-white/5 transition-colors cursor-pointer relative" onClick={() => setOpenMenuId(openMenuId === item.id ? null : item.id)}>
+                                <div className="flex items-center gap-4 flex-1 min-w-0 pr-8">
+                                    <div className={`flex items-center justify-center rounded-xl shrink-0 w-12 h-12 ${getCategoryColors(item.category)}`}>
+                                        <span className="material-symbols-outlined text-[24px]">{getCategoryIcon(item.category)}</span>
+                                    </div>
+                                    <div className="flex flex-col min-w-0">
+                                        <h3 className="text-base font-semibold text-text-main-light dark:text-text-main-dark truncate">{item.name}</h3>
+                                        <p className="text-sm text-text-sub-light dark:text-text-sub-dark truncate">{item.description || item.category}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4 shrink-0 pl-4 relative">
+                                    <div className="flex flex-col items-center">
+                                        <span className={`text-sm font-bold ${(item.stock || 0) < 10 ? 'text-red-500' : (item.stock || 0) < 30 ? 'text-amber-500' : 'text-green-600 dark:text-green-400'}`}>
+                                            {(item.stock || 0).toFixed(1)}
+                                        </span>
+                                        <span className="text-[10px] text-text-sub-light dark:text-text-sub-dark">{item.unit}</span>
+                                    </div>
+                                    <div className="flex flex-col items-end">
+                                        <span className="text-base font-bold text-text-main-light dark:text-text-main-dark">${item.cost.toFixed(2)}</span>
+                                        <span className="text-xs text-text-sub-light dark:text-text-sub-dark font-medium">/{item.unit}</span>
+                                    </div>
+                                </div>
+
+                                {/* Context Menu */}
+                                {openMenuId === item.id && (
+                                    <div className="absolute top-12 right-6 bg-surface-light dark:bg-surface-dark rounded-xl shadow-[0_4px_15px_rgba(0,0,0,0.1)] dark:shadow-black/50 border border-border-light dark:border-border-dark overflow-hidden w-36 animate-fade-in z-30 origin-top-right flex flex-col">
+                                        <button onClick={(e) => openFormEdit(item, e)} className="w-full text-left px-4 py-3 text-sm font-semibold text-text-main-light dark:text-text-main-dark hover:bg-background-light dark:hover:bg-background-dark flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-[18px]">edit</span> {t('inv.editAction')}
+                                        </button>
+                                        <div className="w-full h-px bg-border-light dark:bg-border-dark"></div>
+                                        <button onClick={(e) => handleDelete(item.id, e)} className="w-full text-left px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-[18px]">delete</span> {t('inv.deleteAction')}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </main>
+
+            {/* FAB */}
+            <div className="fixed bottom-24 right-5 z-20">
+                <button
+                    onClick={openFormNew}
+                    className="flex w-14 h-14 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/30 transition-transform hover:scale-105 active:scale-95"
+                >
+                    <span className="material-symbols-outlined text-[28px]">add</span>
+                </button>
             </div>
-            <Field label="Alerta de stock bajo (≤)"><input className="input" inputMode="decimal" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} placeholder="0" /></Field>
-            <div><span className="label">Unidad</span><Chips value={form.unit} onChange={(u) => setForm({ ...form, unit: u })} options={UNITS.map((u) => ({ key: u, label: u }))} /></div>
-            <div><span className="label">Categoría</span><Chips value={form.category} onChange={(c) => setForm({ ...form, category: c as IngredientCategory })} options={INGREDIENT_CATEGORIES.map((c) => ({ key: c as string, label: c }))} /></div>
-          </>
-        )}
-      </Sheet>
 
-      <Confirm open={!!del} title="¿Eliminar insumo?" text="Las recetas que lo usen dejarán de contarlo en el costo." confirmLabel="Eliminar" danger
-        onCancel={() => setDel(null)} onConfirm={() => { deleteIngredient(del!); setDel(null); toast('Insumo eliminado'); }} />
-    </div>
-  );
+            {/* Slide Over Form Modal */}
+            {isFormOpen && (
+                <div className="fixed inset-0 bg-background-light dark:bg-background-dark z-50 flex flex-col animate-fade-in">
+                    {/* Header */}
+                    <header className="flex items-center justify-between p-4 bg-background-light dark:bg-background-dark sticky top-0 z-10 border-b border-border-light dark:border-border-dark">
+                        <button
+                            onClick={() => setIsFormOpen(false)}
+                            className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-text-main-light dark:text-text-main-dark"
+                        >
+                            <span className="material-symbols-outlined text-[24px]">close</span>
+                        </button>
+                        <h1 className="text-lg font-bold text-text-main-light dark:text-text-main-dark tracking-tight">
+                            {editingId ? t('inv.editTitle') : t('inv.createTitle')}
+                        </h1>
+                        <button
+                            onClick={handleSave}
+                            disabled={isSaving}
+                            className="text-primary font-bold text-base px-2 hover:opacity-80 transition-opacity disabled:opacity-50"
+                        >
+                            {t('inv.save')}
+                        </button>
+                    </header>
+
+                    {/* Form Area */}
+                    <div className="flex-1 overflow-y-auto pb-24 px-4 pt-6">
+                        <div className="mb-6">
+                            <h2 className="text-2xl font-bold text-text-main-light dark:text-text-main-dark mb-1">{t('inv.detailsTitle')}</h2>
+                            <p className="text-sm text-text-sub-light dark:text-text-sub-dark">{t('inv.detailsSubtitle')}</p>
+                        </div>
+
+                        {formError && (
+                            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold rounded-xl flex items-center gap-2">
+                                <span className="material-symbols-outlined text-[18px]">error</span>
+                                <span>{formError}</span>
+                            </div>
+                        )}
+
+                        <div className="space-y-5">
+                            {/* Item Name */}
+                            <div>
+                                <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.name')}</label>
+                                <div className="relative">
+                                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-sub-light dark:text-text-sub-dark">
+                                        <span className="material-symbols-outlined text-[20px]">grocery</span>
+                                    </span>
+                                    <input
+                                        className="w-full pl-10 pr-4 py-3.5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl text-text-main-light dark:text-text-main-dark placeholder-text-sub-light dark:placeholder-text-sub-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow text-sm"
+                                        placeholder="Ej: Harina 000"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        type="text"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Row: Price & Unit */}
+                            <div className="flex gap-3">
+                                <div className="flex-1">
+                                    <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.costLabel')}</label>
+                                    <div className="relative">
+                                        <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-sub-light dark:text-text-sub-dark font-bold">$</span>
+                                        <input
+                                            className="w-full pl-7 pr-4 py-3.5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl text-text-main-light dark:text-text-main-dark placeholder-text-sub-light dark:placeholder-text-sub-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow text-sm"
+                                            placeholder="0.00"
+                                            step="any"
+                                            type="number"
+                                            value={formData.cost}
+                                            onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex-1">
+                                    <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.stock')}</label>
+                                    <div className="relative">
+                                        <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-sub-light dark:text-text-sub-dark">
+                                            <span className="material-symbols-outlined text-[20px]">inventory</span>
+                                        </span>
+                                        <input
+                                            className="w-full pl-10 pr-4 py-3.5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl text-text-main-light dark:text-text-main-dark placeholder-text-sub-light dark:placeholder-text-sub-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow text-sm"
+                                            placeholder="0"
+                                            step="any"
+                                            type="number"
+                                            value={formData.stock}
+                                            onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Unit Selection */}
+                            <div>
+                                <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.unitLabel')}</label>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {UNITS.slice(0, 8).map(u => (
+                                        <button
+                                            key={u}
+                                            type="button"
+                                            onClick={() => setFormData({ ...formData, unit: u })}
+                                            className={`px-2 py-2.5 rounded-xl text-xs font-bold text-center transition-all ${formData.unit === u
+                                                ? 'bg-primary text-white shadow-sm'
+                                                : 'bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-sub-light dark:text-text-sub-dark hover:border-primary/50'
+                                                }`}
+                                        >
+                                            {u}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Category - Chip selection instead of ugly dropdown */}
+                            <div>
+                                <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.category')}</label>
+                                <div className="flex flex-wrap gap-2">
+                                    {CATEGORIES.map(c => (
+                                        <button
+                                            key={c}
+                                            type="button"
+                                            onClick={() => setFormData({ ...formData, category: c })}
+                                            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${formData.category === c
+                                                ? 'bg-primary text-white shadow-sm shadow-primary/20'
+                                                : 'bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-sub-light dark:text-text-sub-dark hover:border-primary/50'
+                                                }`}
+                                        >
+                                            <span className="material-symbols-outlined text-[16px]">{getCategoryIcon(c)}</span>
+                                            {c}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Notes */}
+                            <div>
+                                <label className="block text-sm font-bold text-text-main-light dark:text-text-main-dark mb-2">{t('inv.notesLabel')}</label>
+                                <textarea
+                                    className="w-full px-4 py-3.5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl text-text-main-light dark:text-text-main-dark placeholder-text-sub-light dark:placeholder-text-sub-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none transition-shadow text-sm"
+                                    placeholder={t('inv.notesPlaceholder')}
+                                    rows={3}
+                                    value={formData.description}
+                                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Bottom Save Button */}
+                    <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-background-light via-background-light to-transparent dark:from-background-dark dark:via-background-dark pt-8">
+                        <button
+                            onClick={handleSave}
+                            disabled={isSaving}
+                            className="w-full bg-primary text-white font-bold text-lg py-4 rounded-xl shadow-lg shadow-primary/30 active:scale-[0.98] transition-all flex items-center justify-center gap-2 hover:bg-orange-600 disabled:opacity-70"
+                        >
+                            {isSaving ? (
+                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
+                            ) : (
+                                <>
+                                    <span className="material-symbols-outlined">check</span>
+                                    {t('inv.saveAndContinue')}
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <style>{`
+                .no-scrollbar::-webkit-scrollbar { display: none; }
+                .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+            `}</style>
+
+            <ConfirmDialog
+                open={confirmDelete.open}
+                title={t('inv.deleteConfirmMsg')}
+                onConfirm={confirmDeleteIngredient}
+                onCancel={() => setConfirmDelete({ open: false, ingredientId: '' })}
+            />
+        </div>
+    );
 }

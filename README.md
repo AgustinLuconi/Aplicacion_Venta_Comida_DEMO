@@ -1,40 +1,36 @@
-# MyBurgers POS · Demo interactiva
+# MyBurgers POS · Demo
 
-Demo para portfolio de una aplicación real de gestión gastronómica (móvil y escritorio) usada por un negocio de comida.
-**Corre 100% en el navegador**: sin servidor, sin base de datos, sin cuentas. Los datos son ficticios y viven en memoria
-(al recargar la página vuelven al estado inicial).
+Demo interactiva de **MyBurgers POS**, una aplicación real de punto de venta y gestión para negocios gastronómicos
+(móvil y escritorio). El código de la interfaz y la lógica de negocio es el de la aplicación; lo único que cambia
+es **de dónde salen los datos**: acá no hay servidor ni base de datos, todo corre en el navegador con datos ficticios
+que se guardan en memoria (al recargar vuelven al estado inicial).
 
-> Es una reconstrucción independiente de la interfaz y de las reglas de negocio. No contiene código, credenciales,
-> URLs de servidores ni datos de la aplicación real.
+## Probarla
 
-## Qué se puede probar
+- **Login:** el botón de Google o cualquier email/contraseña abren una sesión de demostración. No se valida ni se envía nada.
+- **Datos:** negocio ficticio con productos, insumos, clientes, 30 días de ventas, pedidos, presupuestos y gastos.
+- Todo es editable: vender, descontar stock, producir, costear recetas, convertir presupuestos en pedidos, exportar PDF.
 
-| Pantalla | Qué hace |
-|---|---|
-| **Inicio** | Resumen del día, variación vs ayer, pedidos urgentes, ganancia real (ingresos − costo de mercadería − gastos), gráfico 7D/30D, notificaciones |
-| **Nueva venta (POS)** | Búsqueda y categorías, carrito, cliente opcional, 4 métodos de pago (incluye "cobrar después"), descuento automático de stock |
-| **Ventas** | Filtros (hoy/7 días/mes/rango), gráfico, más vendidos, confirmación de cobros pendientes, export a PDF |
-| **Stock** | Insumos con alertas de stock bajo, filtros, orden, alta/edición/baja |
-| **Pedidos** | Agrupados en atrasados/hoy/próximos, seña y saldo, flujo pendiente → listo → entregado |
-| **Presupuestos** | Para eventos, con descuento; al aceptarlos se convierten en un pedido |
-| **Gastos** | Por categoría y período; los de ingredientes/packaging pueden sumar stock |
-| **Producción** | Elabora un lote, valida stock, descuenta insumos y registra venta |
-| **Calculadora de costos** | Costo por unidad, margen objetivo → precio sugerido, sincroniza el precio del menú |
-| **Menú, Clientes, Recetario, Reporte de compras, Perfil** | CRUD, historial por cliente, compras necesarias según pedidos, tema claro/oscuro, restablecer datos |
+## Qué es igual y qué cambia respecto de la app real
 
-## Reglas de negocio reconstruidas
+| | App real | Esta demo |
+|---|---|---|
+| Interfaz, páginas, rutas, i18n (ES/EN/PT), reglas de negocio | `src/pages`, `src/components`, `src/contexts`, `src/i18n`, `src/utils`, `src/types` | **Idénticos** |
+| Base de datos | Firebase Firestore | Memoria del navegador (`src/demo/firestore.ts`) |
+| Autenticación | Firebase Auth (Google / email) | Sesión simulada (`src/demo/auth.ts`) |
+| Imágenes | Firebase Storage | URLs locales de la sesión (`src/demo/storage.ts`) |
+| Datos | Datos reales del negocio | Datos ficticios (`src/demo/seed.ts`) |
+| Android / iOS (Capacitor), actualizador de APK | Incluidos | No incluidos (la demo es solo web) |
+| Router | `BrowserRouter` | `HashRouter`, para funcionar en hosting estático sin reglas de reescritura |
 
-- Costo unitario = (ingredientes + packaging) ÷ rendimiento + otros gastos.
-- Precio sugerido = costo ÷ (1 − margen).
-- Cada venta descuenta `cantidad_receta ÷ rendimiento × unidades` de cada insumo (nunca baja de 0).
-- Venta "pendiente" no cuenta en ingresos hasta confirmar el cobro.
-- Presupuesto aceptado → pedido pendiente vinculado.
+El reemplazo del backend está en un solo punto: `vite.config.ts` redirige `firebase/firestore`, `firebase/auth` y
+`firebase/storage` a los módulos de `src/demo/`, que implementan solo la parte de la API que usa la app
+(`onSnapshot`, `addDoc`, `updateDoc`, `increment`, `writeBatch`, etc.). `src/firebase.ts` es el único archivo de
+arranque que cambia: en la app real inicializa Firebase con las credenciales del proyecto.
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · Recharts · lucide-react · jsPDF (carga bajo demanda).
-Estado global en memoria con Context (`src/lib/store.tsx`); datos de ejemplo generados en `src/lib/seed.ts`.
-Usa `HashRouter` y `base: './'`, así funciona en cualquier hosting estático.
+React 19 · TypeScript · Vite · Tailwind CSS v4 · React Router · Recharts · jsPDF · lucide-react · PWA.
 
 ## Ejecutar
 
@@ -45,6 +41,4 @@ npm run build     # genera dist/
 npm run preview   # sirve dist/
 ```
 
-## Publicar
-
-Subir el contenido de `dist/` a GitHub Pages, Vercel o Netlify (no requiere variables de entorno).
+Para publicar basta subir `dist/` a GitHub Pages, Vercel o Netlify (no requiere variables de entorno).
