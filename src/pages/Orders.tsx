@@ -13,6 +13,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { ClipboardList, Plus, X, Trash2, ShoppingCart } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import BackButton from '../components/BackButton';
 import { toDate } from '../utils/formatting';
 import type { Order, OrderItem, Client, Product } from '../types';
 
@@ -290,6 +291,7 @@ export default function Orders() {
             {/* Header */}
             <header className="sticky top-0 z-20 flex items-center justify-between px-4 pt-safe pb-4 bg-background-light dark:bg-background-dark">
                 <div className="flex items-center gap-2">
+                    <BackButton className="-ml-2" />
                     <ClipboardList size={22} className="text-primary" />
                     <h1 className="text-xl font-bold text-text-main-light dark:text-text-main-dark">{t('orders.title')}</h1>
                 </div>

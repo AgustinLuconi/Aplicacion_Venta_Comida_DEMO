@@ -13,6 +13,7 @@ import { userCol, userDoc } from '../utils/db';
 import { useLanguage } from '../contexts/LanguageContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { TrendingDown, Plus, Package, X } from 'lucide-react';
+import BackButton from '../components/BackButton';
 import { formatCurrency } from '../utils/formatting';
 import type { Expense, ExpenseCategory, Ingredient as InventoryItem } from '../types';
 
@@ -176,6 +177,7 @@ export default function Expenses() {
             {/* Header */}
             <header className="flex items-center justify-between p-4 pt-safe pb-2 bg-background-light dark:bg-background-dark z-10 sticky top-0">
                 <div className="flex items-center gap-2">
+                    <BackButton className="-ml-2" />
                     <TrendingDown size={22} className="text-red-500" />
                     <h2 className="text-xl font-bold leading-tight tracking-tight text-text-main-light dark:text-text-main-dark">
                         {t('expenses.title')}
@@ -205,7 +207,7 @@ export default function Expenses() {
             </div>
 
             {/* Expense List */}
-            <main className="flex-1 overflow-y-auto pb-32 px-4 space-y-4 pt-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:items-start md:[&>*:only-child]:col-span-2">
+            <main className="flex-1 overflow-y-auto pb-32 px-4 space-y-4 pt-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:items-start md:content-start md:[&>*:only-child]:col-span-2">
                 {loading ? (
                     <div className="flex justify-center p-10">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />

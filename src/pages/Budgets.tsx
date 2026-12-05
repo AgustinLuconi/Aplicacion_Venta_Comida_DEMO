@@ -12,6 +12,7 @@ import {
 import { userCol, userDoc } from '../utils/db';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useNavigate } from 'react-router-dom';
+import BackButton from '../components/BackButton';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { FileText, Plus, X, Trash2, ChevronDown } from 'lucide-react';
 import { formatDate } from '../utils/formatting';
@@ -200,6 +201,7 @@ export default function Budgets() {
             {/* Header */}
             <header className="sticky top-0 z-20 flex items-center justify-between px-4 pt-safe pb-4 bg-background-light dark:bg-background-dark">
                 <div className="flex items-center gap-2">
+                    <BackButton className="-ml-2" />
                     <FileText size={22} className="text-violet-500" />
                     <div>
                         <h1 className="text-xl font-bold text-text-main-light dark:text-text-main-dark">{t('budget.title')}</h1>
@@ -209,7 +211,7 @@ export default function Budgets() {
             </header>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto pb-32 px-4 space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 md:items-start md:[&>*:only-child]:col-span-2">
+            <div className="flex-1 overflow-y-auto pb-32 px-4 space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 md:items-start md:content-start md:[&>*:only-child]:col-span-2">
                 {loading ? (
                     <div className="flex justify-center pt-20">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />

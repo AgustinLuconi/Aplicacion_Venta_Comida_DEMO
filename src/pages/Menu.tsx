@@ -5,6 +5,7 @@ import { storage } from '../firebase';
 import { userCol, userDoc } from '../utils/db';
 import { Search, X, Calculator, Edit2, Trash2, ArrowUpDown, ImagePlus, Check, BookOpen, ArrowLeft, ChevronRight, Plus, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import BackButton from '../components/BackButton';
 import { useLanguage } from '../contexts/LanguageContext';
 import { validateImageFile } from '../utils/formatting';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -287,13 +288,16 @@ export default function Menu() {
                 <div className="px-4 py-2 flex items-center justify-between min-h-[56px]">
                     {!isSearching ? (
                         <>
-                            <div>
-                                <h1 className="text-text-main-light dark:text-text-main-dark text-2xl font-bold tracking-tight">
-                                    {t('menu.catalogTitle')}
-                                </h1>
-                                <p className="text-xs text-text-sub-light dark:text-text-sub-dark font-medium">
-                                    {filteredProducts.length} {t('menu.productsCount')}
-                                </p>
+                            <div className="flex items-center gap-2">
+                                <BackButton className="-ml-2" />
+                                <div>
+                                    <h1 className="text-text-main-light dark:text-text-main-dark text-2xl font-bold tracking-tight">
+                                        {t('menu.catalogTitle')}
+                                    </h1>
+                                    <p className="text-xs text-text-sub-light dark:text-text-sub-dark font-medium">
+                                        {filteredProducts.length} {t('menu.productsCount')}
+                                    </p>
+                                </div>
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <button

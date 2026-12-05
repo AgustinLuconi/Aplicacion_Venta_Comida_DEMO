@@ -4,6 +4,7 @@ import { userCol, userDoc } from '../utils/db';
 import { useLanguage } from '../contexts/LanguageContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
+import BackButton from '../components/BackButton';
 import { FlaskConical, ShoppingCart } from 'lucide-react';
 import type { Ingredient, IngredientCategory } from '../types';
 
@@ -179,9 +180,12 @@ export default function Inventory() {
             <header className="sticky top-0 z-30 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md border-b border-border-light/60 dark:border-border-dark/60 transition-colors duration-200 pt-safe">
                 {/* Row 1: title + sort/filter button */}
                 <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-                    <h2 className="text-xl font-bold leading-tight tracking-tight text-text-main-light dark:text-text-main-dark">
-                        {t('inv.titleFull')}
-                    </h2>
+                    <div className="flex items-center gap-2">
+                        <BackButton className="-ml-2" />
+                        <h2 className="text-xl font-bold leading-tight tracking-tight text-text-main-light dark:text-text-main-dark">
+                            {t('inv.titleFull')}
+                        </h2>
+                    </div>
                     <div className="relative">
                         <button
                             onClick={() => setShowSortMenu(!showSortMenu)}
@@ -285,12 +289,19 @@ export default function Inventory() {
             {/* Inventory List */}
             <main className="flex-1 overflow-y-auto pb-32 bg-background-light dark:bg-background-dark">
                 {/* List Header */}
-                <div className="flex items-center justify-between px-6 py-2 text-xs font-semibold text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider">
-                    <span>{t('inv.listIngredient')}</span>
-                    <div className="flex gap-6">
-                        <span>{t('inv.stock')}</span>
-                        <span>{t('inv.listPrice')}</span>
-                    </div>
+                <div className="md:grid md:grid-cols-2">
+                    {[0, 1].map(col => (
+                        <div
+                            key={col}
+                            className={`items-center justify-between px-6 md:px-4 py-2 text-xs font-semibold text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider ${col === 0 ? 'flex' : 'hidden md:flex'}`}
+                        >
+                            <span>{t('inv.listIngredient')}</span>
+                            <div className="flex gap-6">
+                                <span>{t('inv.stock')}</span>
+                                <span>{t('inv.listPrice')}</span>
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
                 {loading ? (

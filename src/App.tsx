@@ -8,6 +8,7 @@ import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import BurgerLogo from './components/BurgerLogo';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import UpdateDialog from './components/UpdateDialog';
+import { useBodyScrollLock } from './hooks/useBodyScrollLock';
 
 /* ── Error Boundary ──────────────────────────────────────────────────────── */
 class ErrorBoundary extends Component<
@@ -74,8 +75,9 @@ function PageLoader() {
 }
 
 // Columna centrada para las páginas sin barra de navegación (formularios, detalle, etc.)
-function Shell({ children }: { children: ReactNode }) {
-    return <div className="w-full max-w-3xl mx-auto">{children}</div>;
+// `wide`: pantallas de listado, que aprovechan el ancho del escritorio
+function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+    return <div className={`w-full mx-auto ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>{children}</div>;
 }
 
 // Login y registro, según el ancho de pantalla:
@@ -140,6 +142,7 @@ function AppUpdateChecker({ isAuthenticated }: { isAuthenticated: boolean }) {
 }
 
 function App() {
+    useBodyScrollLock();
     // undefined = auth state not yet resolved; null = signed out
     const [user, setUser] = useState<User | null | undefined>(undefined);
 
@@ -179,10 +182,10 @@ function App() {
                         <Route path="/profile" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Profile /></Shell></ProtectedRoute>} />
                         <Route path="/create-entry" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><CreateEntry /></Shell></ProtectedRoute>} />
                         <Route path="/recipe/:recipeId" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><RecipeDetail /></Shell></ProtectedRoute>} />
-                        <Route path="/clients" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Clients /></Shell></ProtectedRoute>} />
-                        <Route path="/recipes" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><RecipesList /></Shell></ProtectedRoute>} />
+                        <Route path="/clients" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell wide><Clients /></Shell></ProtectedRoute>} />
+                        <Route path="/recipes" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell wide><RecipesList /></Shell></ProtectedRoute>} />
                         <Route path="/production" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><Production /></Shell></ProtectedRoute>} />
-                        <Route path="/ingredient-report" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell><IngredientReport /></Shell></ProtectedRoute>} />
+                        <Route path="/ingredient-report" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Shell wide><IngredientReport /></Shell></ProtectedRoute>} />
 
                         {/* Protected — pages WITH bottom navigation */}
                         <Route path="/" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Layout /></ProtectedRoute>}>
