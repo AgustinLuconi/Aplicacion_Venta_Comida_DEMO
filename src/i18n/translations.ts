@@ -2,6 +2,10 @@ export type LangCode = 'es' | 'en' | 'pt';
 
 export const translations: Record<LangCode, Record<string, string>> = {
   es: {
+    'common.discardTitle': '¿Descartar los cambios?',
+    'common.discardMessage': 'Si sales ahora, se perderán los cambios que hiciste.',
+    'common.discardConfirm': 'Descartar',
+    'common.discardKeep': 'Seguir editando',
     // Categorías (valores internos en inglés → etiqueta en español)
     'cat.Todos': 'Todos',
     'cat.Burgers': 'Hamburguesas',
@@ -542,6 +546,10 @@ export const translations: Record<LangCode, Record<string, string>> = {
   },
 
   en: {
+    'common.discardTitle': 'Discard changes?',
+    'common.discardMessage': 'If you leave now, the changes you made will be lost.',
+    'common.discardConfirm': 'Discard',
+    'common.discardKeep': 'Keep editing',
     'cat.Todos': 'All',
     'cat.Burgers': 'Burgers',
     'cat.Salads': 'Salads',
@@ -1068,6 +1076,10 @@ export const translations: Record<LangCode, Record<string, string>> = {
   },
 
   pt: {
+    'common.discardTitle': 'Descartar as alterações?',
+    'common.discardMessage': 'Se você sair agora, as alterações feitas serão perdidas.',
+    'common.discardConfirm': 'Descartar',
+    'common.discardKeep': 'Continuar editando',
     'cat.Todos': 'Todos',
     'cat.Burgers': 'Hambúrgueres',
     'cat.Salads': 'Saladas',

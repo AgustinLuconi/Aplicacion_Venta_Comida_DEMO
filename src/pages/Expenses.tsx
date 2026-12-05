@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
     onSnapshot,
     addDoc,
@@ -171,6 +172,8 @@ export default function Expenses() {
         { key: 'all', label: t('expenses.all') },
     ];
 
+    const { requestClose, dialog: discardDialog } = useUnsavedChanges(isFormOpen, { formData, stockUpdates }, () => setIsFormOpen(false));
+
     return (
         <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col relative overflow-x-hidden pb-safe">
 
@@ -270,7 +273,7 @@ export default function Expenses() {
             {/* Bottom Sheet Form */}
             {isFormOpen && (
                 <>
-                    <div className="fixed inset-0 bg-black/60 z-[60]" onClick={() => setIsFormOpen(false)} />
+                    <div className="fixed inset-0 bg-black/60 z-[60]" onClick={requestClose} />
                     <div className="fixed bottom-0 left-0 right-0 z-[70] bg-background-light dark:bg-background-dark rounded-t-3xl shadow-2xl animate-fade-in max-h-[90vh] flex flex-col pb-safe">
                         {/* Drag handle + title (fixed) */}
                         <div className="flex justify-center pt-3 pb-1 shrink-0">
@@ -435,6 +438,7 @@ export default function Expenses() {
                 onConfirm={confirmDeleteExpense}
                 onCancel={() => setConfirmDelete({ open: false, id: '' })}
             />
+            {discardDialog}
         </div>
     );
 }

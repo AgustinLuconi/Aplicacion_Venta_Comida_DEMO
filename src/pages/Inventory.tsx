@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { onSnapshot, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { userCol, userDoc } from '../utils/db';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -172,6 +173,8 @@ export default function Inventory() {
         { key: 'cost-desc', label: t('inv.sortCostDesc'), icon: 'trending_down' },
         { key: 'category', label: t('inv.sortCategory'), icon: 'category' },
     ];
+
+    const { requestClose, dialog: discardDialog } = useUnsavedChanges(isFormOpen, { editingId, formData }, () => setIsFormOpen(false));
 
     return (
         <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col relative">
@@ -374,7 +377,7 @@ export default function Inventory() {
                     {/* Header */}
                     <header className="flex items-center justify-between p-4 bg-background-light dark:bg-background-dark sticky top-0 z-10 border-b border-border-light dark:border-border-dark">
                         <button
-                            onClick={() => setIsFormOpen(false)}
+                            onClick={requestClose}
                             className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-text-main-light dark:text-text-main-dark"
                         >
                             <span className="material-symbols-outlined text-[24px]">close</span>
@@ -543,6 +546,7 @@ export default function Inventory() {
                 onConfirm={confirmDeleteIngredient}
                 onCancel={() => setConfirmDelete({ open: false, ingredientId: '' })}
             />
+            {discardDialog}
         </div>
     );
 }

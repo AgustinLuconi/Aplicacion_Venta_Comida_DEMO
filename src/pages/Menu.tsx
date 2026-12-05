@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { onSnapshot, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
@@ -273,6 +274,8 @@ export default function Menu() {
 
     const currentImageDisplay = imagePreview || existingImage;
 
+    const { requestClose, dialog: discardDialog } = useUnsavedChanges(isFormOpen, { editingId, formData, newImage: !!imageFile, existingImage }, () => setIsFormOpen(false));
+
     return (
         <div className="bg-background-light dark:bg-background-dark font-display antialiased min-h-screen flex flex-col relative overflow-hidden">
             {/* Overlay to close sort panel */}
@@ -538,7 +541,7 @@ export default function Menu() {
                     <div className="relative bg-surface-light dark:bg-surface-dark w-full h-full md:max-w-2xl md:mx-auto md:shadow-2xl flex flex-col overflow-hidden">
                         <header className="flex items-center justify-between px-4 py-3 bg-background-light dark:bg-background-dark border-b border-border-light dark:border-border-dark shrink-0">
                             <button
-                                onClick={() => setIsFormOpen(false)}
+                                onClick={requestClose}
                                 className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 text-text-main-light dark:text-text-main-dark transition-colors"
                             >
                                 <X size={22} />
@@ -734,6 +737,7 @@ export default function Menu() {
                     </div>
                 </div>
             )}
+            {discardDialog}
         </div>
     );
 }

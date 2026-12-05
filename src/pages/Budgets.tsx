@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
     onSnapshot,
     addDoc,
@@ -195,6 +196,8 @@ export default function Budgets() {
         }
     };
 
+    const { requestClose, dialog: discardDialog } = useUnsavedChanges(isFormOpen, { formState, formItems, selectedProductId, newItemQty, newItemPrice }, () => setIsFormOpen(false));
+
     return (
         <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col">
 
@@ -335,7 +338,7 @@ export default function Budgets() {
 
                         <div className="flex items-center justify-between px-5 py-3 shrink-0">
                             <h2 className="text-lg font-bold text-text-main-light dark:text-text-main-dark">{t('budget.newBudget')}</h2>
-                            <button onClick={() => setIsFormOpen(false)} className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
+                            <button onClick={requestClose} className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
                                 <X size={20} className="text-text-sub-light dark:text-text-sub-dark" />
                             </button>
                         </div>
@@ -559,6 +562,7 @@ export default function Budgets() {
                 onConfirm={handleConvert}
                 onCancel={() => setConfirmConvert({ open: false, id: '' })}
             />
+            {discardDialog}
         </div>
     );
 }
